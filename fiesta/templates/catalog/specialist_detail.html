@@ -3,6 +3,10 @@
 
 {% block title %}{{ specialist.category }} {{ specialist.first_name }} {{ specialist.last_name }} — Fiesta{% endblock %}
 
+{% block extrahead %}
+  <link rel="stylesheet" href="{% static 'vendor/glightbox/glightbox.min.css' %}">
+{% endblock %}
+
 {% block content %}
   <p class="crumbs specialist-crumbs">
     <a href="{% url 'home' %}">Главная</a> &gt;
@@ -24,21 +28,24 @@
 
     {% if main_photos %}
       <div class="spec-gallery{% if gallery_side %} has-side{% endif %}{% if gallery_side|length == 4 %} is-full{% endif %}">
-        <button class="spec-shot spec-lead" type="button" onclick="document.getElementById('spec-lightbox').showModal()">
+        <a class="spec-shot spec-lead glightbox" href="{{ main_photos.0.image.url }}" data-gallery="spec-top">
           <img src="{{ main_photos.0.image.url }}" alt="">
-        </button>
+        </a>
         {% if gallery_side %}
           <div class="spec-side-photos">
             {% for photo in gallery_side %}
-              <button class="spec-shot" type="button" onclick="document.getElementById('spec-lightbox').showModal()">
+              <a class="spec-shot glightbox" href="{{ photo.image.url }}" data-gallery="spec-top">
                 <img src="{{ photo.image.url }}" alt="">
                 {% if forloop.last and gallery_more %}
                   <span class="spec-more">+ {{ gallery_more }} фото</span>
                 {% endif %}
-              </button>
+              </a>
             {% endfor %}
           </div>
         {% endif %}
+        {% for photo in gallery_rest %}
+          <a class="glightbox" href="{{ photo.image.url }}" data-gallery="spec-top" hidden></a>
+        {% endfor %}
       </div>
     {% endif %}
 
@@ -46,10 +53,10 @@
     <div>
       <h2 class="spec-fio">{{ specialist.last_name }} {{ specialist.first_name }}{% if specialist.patronymic %} {{ specialist.patronymic }}{% endif %}</h2>
       <div class="spec-actions">
-        <p class="spec-busy">
+        <a class="spec-busy" href="{% url 'booking' specialist.pk %}">
           <img src="{% static 'img/icons/calendar.svg' %}" alt="" width="24" height="24">
           <span>Проверить занятость</span>
-        </p>
+        </a>
         <div class="spec-links">
           {% if user.is_authenticated and user.role == "customer" %}
             <form method="post" action="{% url 'toggle_favorite' specialist.pk %}" data-async="favorite" data-filled="{% static 'img/icons/heart-filled.svg' %}" data-empty="{% static 'img/icons/heart.svg' %}">
@@ -133,8 +140,8 @@
                       <p class="offer-hours">{{ package.hours_label }}</p>
                     {% endif %}
                     <p class="offer-season">
-                      <span>Сезон</span>
-                      <span>от {{ package.season_from|floatformat:0 }} BYN до {{ package.season_to|floatformat:0 }} BYN</span>
+                      <span>Цена</span>
+                      <span>{{ package.season_from|floatformat:0 }} BYN</span>
                     </p>
                     {% if package.description_first or package.description_rest %}
                       <h3 class="offer-label">Описание</h3>
@@ -320,21 +327,6 @@
     </dialog>
   {% endif %}
 
-  {% if main_photos %}
-    <dialog class="spec-lightbox" id="spec-lightbox">
-      <div class="spec-lightbox-body">
-        <button class="popup-close" type="button" onclick="this.closest('dialog').close()" aria-label="Закрыть">
-          <img src="{% static 'img/icons/close.svg' %}" alt="" width="22" height="22">
-        </button>
-        <div class="spec-lightbox-grid">
-          {% for photo in main_photos %}
-            <img src="{{ photo.image.url }}" alt="">
-          {% endfor %}
-        </div>
-      </div>
-    </dialog>
-  {% endif %}
-
   <dialog class="popup review-dialog" id="review-denied">
     <div class="review-sheet">
       <button class="popup-close" type="button" onclick="this.closest('dialog').close()" aria-label="Закрыть">
@@ -394,7 +386,7 @@
   </dialog>
 
   <script>
-    document.querySelectorAll("dialog.popup, dialog.spec-lightbox").forEach((dialog) => {
+    document.querySelectorAll("dialog.popup").forEach((dialog) => {
       dialog.addEventListener("click", (event) => {
         if (event.target === dialog) dialog.close();
       });
@@ -555,5 +547,13 @@
       url.searchParams.delete("review");
       history.replaceState({}, "", url);
     }
+  </script>
+{% endblock %}
+
+{% block extrascripts %}
+  <script src="{% static 'vendor/glightbox/glightbox.min.js' %}"></script>
+  <script src="{% static 'js/gallery-thumbs.js' %}"></script>
+  <script>
+    initGallery(".glightbox");
   </script>
 {% endblock %}

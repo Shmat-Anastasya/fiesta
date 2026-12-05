@@ -3,7 +3,9 @@
   {% if review.card_photos %}
     <div class="review-thumbs">
       {% for photo in review.card_photos %}
-        <img src="{{ photo.image.url }}" alt="">
+        <a class="glightbox" href="{{ photo.image.url }}" data-gallery="review-{{ review.pk }}">
+          <img src="{{ photo.image.url }}" alt="">
+        </a>
       {% endfor %}
     </div>
   {% endif %}

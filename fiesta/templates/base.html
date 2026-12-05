@@ -8,7 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=65">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}?v=88">
+  {% block extrahead %}{% endblock %}
 </head>
 <body>
   <div class="header-space"></div>
@@ -16,7 +17,7 @@
     <div class="bar">
       <a class="brand" href="{% url 'home' %}">
         <img class="logo" src="{% static 'img/logo.svg' %}" alt="Fiesta">
-        <span class="city"><img src="{% static 'img/icons/map.svg' %}" alt="">Минск</span>
+        <span class="city">Минск</span>
       </a>
       <nav class="menu">
         <a href="{% url 'catalog' %}" {% if "/catalog" in request.path or "/specialists/" in request.path %}class="active"{% endif %}>Каталог</a>
@@ -83,10 +84,12 @@
               {% if user.role == "customer" %}
                 <li><a href="{% url 'favorites' %}">Избранное</a></li>
                 <li><a href="{% url 'projects' %}">Проекты</a></li>
+                <li><a href="{% url 'bookings' %}">Брони</a></li>
               {% else %}
                 <li><a href="{% url 'questionnaire' %}">Анкета</a></li>
                 <li><a href="{% url 'portfolio' %}">Портфолио</a></li>
                 <li><a href="{% url 'specialist_reviews' %}">Отзывы</a></li>
+                <li><a href="{% url 'bookings' %}">Брони</a></li>
               {% endif %}
             {% else %}
               <li><a href="{% url 'login' %}">Вход</a></li>
@@ -159,5 +162,6 @@
       }
     });
   </script>
+  {% block extrascripts %}{% endblock %}
 </body>
 </html>

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Брони — Fiesta{% endblock %}
+
+{% block content %}
+  <div class="cabinet">
+  {% include "cabinet_nav.html" %}
+  <div class="cabinet-body">
+  <h1>Брони</h1>
+  <div class="cards">
+    {% for item in items %}
+      <article class="card">
+        {% if incoming %}
+          <h2>{{ item.customer.first_name }} {{ item.customer.last_name }}</h2>
+          <p>{{ item.date }}. {{ item.service.title }}.
+            {% if item.project %}Проект: {{ item.project.title }}.{% else %}Просто бронь.{% endif %}
+          </p>
+        {% else %}
+          <h2><a href="{{ item.specialist.get_absolute_url }}">{{ item.specialist.first_name }} {{ item.specialist.last_name }}</a></h2>
+          <p>{{ item.specialist.category }}. {{ item.date }}. {{ item.service.title }}.
+            {% if item.project %}Проект: <a href="{% url 'project_detail' item.project.pk %}">{{ item.project.title }}</a>.{% else %}Просто бронь.{% endif %}
+          </p>
+        {% endif %}
+        {% if item.message %}
+          <p class="booking-message">«{{ item.message }}»</p>
+        {% endif %}
+        <p>
+          <span class="booking-status is-{{ item.status }}">{{ item.get_status_display }}</span>
+        </p>
+        {% if item.status == "pending" %}
+          <form class="booking-card-actions" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="booking" value="{{ item.pk }}">
+            {% if incoming %}
+              <button type="submit" name="action" value="accept">Принять</button>
+              <button type="submit" name="action" value="decline">Отклонить</button>
+            {% else %}
+              <button type="submit" name="action" value="cancel">Отменить</button>
+            {% endif %}
+          </form>
+        {% endif %}
+      </article>
+    {% empty %}
+      {% if incoming %}
+        <p>Входящих броней нет.</p>
+      {% else %}
+        <p>У вас пока нет броней. Откройте страницу специалиста и нажмите «Проверить занятость».</p>
+      {% endif %}
+    {% endfor %}
+  </div>
+  </div>
+  </div>
+{% endblock %}

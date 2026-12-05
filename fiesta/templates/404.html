@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Страница не найдена — Fiesta{% endblock %}
+
+{% block content %}
+  <section class="error-404">
+    <h1>Кажется, вы свернули не туда</h1>
+    <img class="error-404-img" src="{% static 'img/404.svg' %}" alt="Ошибка 404" width="581" height="178">
+    <p class="error-text">Страница потерялась среди событий и организаторов. Вернитесь на главную<br>
+      или выберите нужный раздел в меню — мы поможем найти то, что нужно.</p>
+    <a class="login-pill" href="{% url 'home' %}">Вернуться на главную</a>
+  </section>
+{% endblock %}

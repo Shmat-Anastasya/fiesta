@@ -20,6 +20,8 @@ def login_view(request):
     form = LoginForm(request, request.POST or None)
     if request.method == "POST" and form.is_valid():
         login(request, form.user)
+        if form.user.is_staff:
+            return redirect("/admin/")
         return redirect("cabinet")
     return render(request, "accounts/login.html", {"form": form})
 

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Проверить занятость — {{ specialist.first_name }} {{ specialist.last_name }} — Fiesta{% endblock %}
+
+{% block content %}
+  <p class="crumbs specialist-crumbs">
+    <a href="{% url 'home' %}">Главная</a> &gt;
+    <a href="{% url 'catalog' %}">Каталог</a> &gt;
+    <a href="{% url 'category_catalog' specialist.category.pk %}">{{ category_label }}</a> &gt;
+    <a href="{{ specialist.get_absolute_url }}">{{ specialist.last_name }} {{ specialist.first_name }}</a> &gt;
+    Проверить занятость
+  </p>
+
+  <p><a class="booking-back" href="{{ specialist.get_absolute_url }}">&#8592; К профилю специалиста</a></p>
+
+  <div class="booking-head">
+    <div>
+      <h1>Проверить занятость</h1>
+      <p>Выберите дату мероприятия, чтобы уточнить занятость: {{ specialist.first_name }} {{ specialist.last_name }}.</p>
+    </div>
+    <ol class="booking-steps">
+      <li{% if step == 1 %} class="active"{% endif %}><span>1</span> Дата</li>
+      <li{% if step == 2 %} class="active"{% endif %}><span>2</span> Детали запроса</li>
+    </ol>
+  </div>
+
+  <div class="booking-layout">
+    {% if step == 1 %}
+      <section class="booking-card">
+        <h2>Когда планируется мероприятие?</h2>
+        <p class="hint">Выберите одну дату в календаре.</p>
+        <div class="booking-cal">
+          <div class="booking-cal-nav">
+            {% if prev_month %}
+              <a class="booking-cal-arrow" href="?month={{ prev_month }}" aria-label="Предыдущий месяц">&#8249;</a>
+            {% else %}
+              <span class="booking-cal-arrow is-off">&#8249;</span>
+            {% endif %}
+            {% if next_month %}
+              <a class="booking-cal-arrow" href="?month={{ next_month }}" aria-label="Следующий месяц">&#8250;</a>
+            {% else %}
+              <span class="booking-cal-arrow is-off">&#8250;</span>
+            {% endif %}
+          </div>
+          <div class="booking-cal-months">
+            {% for cal in calendars %}
+              <div class="booking-cal-month">
+                <h3>{{ cal.title }}</h3>
+                <div class="booking-cal-week">
+                  <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+                </div>
+                {% for week in cal.weeks %}
+                  <div class="booking-cal-week">
+                    {% for cell in week %}
+                      {% if cell is None %}
+                        <span class="booking-day is-empty"></span>
+                      {% elif cell.state == "past" %}
+                        <span class="booking-day is-past">{{ cell.num }}</span>
+                      {% elif cell.state == "busy" %}
+                        <span class="booking-day is-busy" title="Забронировано">{{ cell.num }}</span>
+                      {% elif cell.state == "selected" %}
+                        <a class="booking-day is-selected" href="?month={{ month }}&amp;date={{ cell.iso }}">{{ cell.num }}</a>
+                      {% else %}
+                        <a class="booking-day is-free" href="?month={{ month }}&amp;date={{ cell.iso }}">{{ cell.num }}</a>
+                      {% endif %}
+                    {% endfor %}
+                  </div>
+                {% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+          <p class="booking-legend"><span class="booking-legend-dot"></span> Выбранная дата</p>
+          <p class="booking-note">Календарь показывает занятость специалиста: светло-серым отмечены даты, которые уже забронированы, — выбрать их нельзя. {{ specialist.first_name }} подтвердит возможность работы в ответе на ваш запрос.</p>
+        </div>
+      </section>
+    {% else %}
+      <section class="booking-card">
+        <h2>Детали запроса</h2>
+        <p class="hint">Услуга обязательна, сообщение — по желанию.</p>
+        <form class="stack" method="post">
+          {% csrf_token %}
+          <input type="hidden" name="date" value="{{ selected.isoformat }}">
+          <label for="{{ form.service.id_for_label }}">{{ form.service.label }}</label>
+          {{ form.service }}
+          {% for error in form.service.errors %}<p class="errors">{{ error }}</p>{% endfor %}
+
+          <p class="booking-mode-label">{{ form.mode.label }}</p>
+          <div class="booking-mode">{{ form.mode }}</div>
+
+          <div class="booking-project" id="booking-project" hidden>
+            <label for="{{ form.project.id_for_label }}">{{ form.project.label }}</label>
+            {{ form.project }}
+            <p class="hint">Выберите проект или заполните поля ниже, чтобы создать новый.</p>
+            <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+            {{ form.title }}
+            <label for="{{ form.event_type.id_for_label }}">{{ form.event_type.label }}</label>
+            {{ form.event_type }}
+          </div>
+
+          <label for="{{ form.message.id_for_label }}">{{ form.message.label }}</label>
+          {{ form.message }}
+
+          {% if form.non_field_errors %}
+            {% for error in form.non_field_errors %}<p class="errors">{{ error }}</p>{% endfor %}
+          {% endif %}
+
+          <div class="booking-actions">
+            <button type="submit">Забронировать</button>
+            <a class="booking-cancel" href="{{ specialist.get_absolute_url }}">Отменить</a>
+          </div>
+        </form>
+      </section>
+    {% endif %}
+
+    <aside class="booking-side">
+      <div class="booking-spec">
+        {% if photo %}
+          <img class="booking-spec-photo" src="{{ photo.image.url }}" alt="">
+        {% endif %}
+        <p class="booking-spec-cat">{{ category_label }}</p>
+        <p class="booking-spec-name">{{ specialist.first_name }} {{ specialist.last_name }}</p>
+        <p class="booking-spec-meta">{{ specialist.city }}{% if experience_line %} · {{ experience_line }}{% endif %}</p>
+      </div>
+      <div class="booking-date">
+        <p class="booking-date-label">Дата мероприятия</p>
+        {% if selected %}
+          <p class="booking-date-value">{{ selected_label }}</p>
+        {% else %}
+          <p class="booking-date-value is-empty">Дата не выбрана</p>
+        {% endif %}
+      </div>
+      {% if step == 1 %}
+        {% if selected %}
+          <a class="login-pill booking-continue" href="?month={{ month }}&amp;date={{ selected.isoformat }}&amp;step=2">Продолжить</a>
+        {% else %}
+          <button class="login-pill booking-continue" type="button" disabled>Продолжить</button>
+        {% endif %}
+        <p class="hint">Далее — детали мероприятия и услуга.</p>
+      {% else %}
+        <p class="hint">Запрос будет отправлен специалисту. Ответ появится в разделе «Брони» личного кабинета.</p>
+        <a class="booking-back" href="?month={{ month }}&amp;date={{ selected.isoformat }}">&#8592; Изменить дату</a>
+      {% endif %}
+    </aside>
+  </div>
+
+  {% if step == 2 %}
+    <script>
+      const modeInputs = document.querySelectorAll('[name="mode"]');
+      const projectBlock = document.getElementById("booking-project");
+      const syncMode = () => {
+        const value = document.querySelector('[name="mode"]:checked')?.value;
+        projectBlock.hidden = value !== "project";
+      };
+      modeInputs.forEach((input) => input.addEventListener("change", syncMode));
+      syncMode();
+    </script>
+  {% endif %}
+{% endblock %}

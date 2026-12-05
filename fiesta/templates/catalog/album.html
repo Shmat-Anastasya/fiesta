@@ -3,6 +3,10 @@
 
 {% block title %}{{ title }} — {{ specialist.first_name }} {{ specialist.last_name }} — Fiesta{% endblock %}
 
+{% block extrahead %}
+  <link rel="stylesheet" href="{% static 'vendor/glightbox/glightbox.min.css' %}">
+{% endblock %}
+
 {% block content %}
   <p class="crumbs specialist-crumbs">
     <a href="{% url 'home' %}">Главная</a> &gt;
@@ -14,7 +18,17 @@
   <h1 class="album-title">{{ title }}</h1>
   <div class="album-grid">
     {% for photo in photos %}
-      <img src="{{ photo.image.url }}" alt="">
+      <a class="glightbox" href="{{ photo.image.url }}" data-gallery="album">
+        <img src="{{ photo.image.url }}" alt="">
+      </a>
     {% endfor %}
   </div>
+{% endblock %}
+
+{% block extrascripts %}
+  <script src="{% static 'vendor/glightbox/glightbox.min.js' %}"></script>
+  <script src="{% static 'js/gallery-thumbs.js' %}"></script>
+  <script>
+    initGallery(".glightbox");
+  </script>
 {% endblock %}

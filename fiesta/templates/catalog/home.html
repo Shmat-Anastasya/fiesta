@@ -1,28 +1,120 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Главная — Fiesta{% endblock %}
 
 {% block content %}
-  <section class="hero">
-    <div>
-      <h1>Планируй свой праздник самостоятельно</h1>
-      <p class="lead">Подбери специалистов в Минске и собери команду на одно мероприятие. Цены указаны в белорусских рублях.</p>
+  <section class="home-hero">
+    <h1>Подбери специалиста для своего праздника</h1>
+    <img class="hh-main" src="{% static 'img/catalog/venue.jpg' %}" alt="Площадка для праздника">
+    <img class="hh-small" src="{% static 'img/catalog/organizers.jpg' %}" alt="Организация праздника">
+    <div class="hh-text">
+      <p>В нашем каталоге — лучшие профессионалы Минска, которые помогут организовать ваш праздник. Сравнивайте цены и отзывы, проверяйте занятость и бронируйте дату в пару кликов.</p>
+      <a class="login-pill" href="{% url 'catalog' %}">Забронировать</a>
     </div>
-    <a class="login-pill" href="{% url 'catalog' %}">Открыть каталог</a>
   </section>
-  <h2>Как это устроено</h2>
-  <div class="steps">
-    <article>
-      <span>1</span>
-      <p>Откройте каталог и сравните цены и рейтинг.</p>
-    </article>
-    <article>
-      <span>2</span>
-      <p>Создайте проект и выберите одного специалиста на роль.</p>
-    </article>
-    <article>
-      <span>3</span>
-      <p>После праздника оставьте отзыв. Специалист может ответить.</p>
-    </article>
-  </div>
+
+  <section class="home-section">
+    <h2>Как работает платформа</h2>
+    <div class="home-steps">
+      <article class="home-step">
+        <img src="{% static 'img/icons/search.svg' %}" alt="" width="24" height="24">
+        <h3>Выберите специалиста</h3>
+        <p>Каталог с ценами, рейтингом и портфолио — найдите своего человека.</p>
+      </article>
+      <article class="home-step">
+        <img src="{% static 'img/icons/calendar.svg' %}" alt="" width="24" height="24">
+        <h3>Проверьте занятость</h3>
+        <p>Календарь на странице специалиста показывает свободные даты.</p>
+      </article>
+      <article class="home-step">
+        <img src="{% static 'img/icons/check.svg' %}" alt="" width="24" height="24">
+        <h3>Забронируйте дату</h3>
+        <p>Выберите услугу и отправьте заявку в пару кликов.</p>
+      </article>
+      <article class="home-step">
+        <img src="{% static 'img/icons/star-filled.svg' %}" alt="" width="24" height="24">
+        <h3>Дождитесь подтверждения</h3>
+        <p>Специалист подтвердит бронь, а после праздника вы оставите отзыв.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="home-section">
+    <h2>Собери команду сам</h2>
+    <div class="home-mosaic">
+      {% for tile in mosaic %}
+        <a class="home-tile tile-{{ forloop.counter }}" href="{% url 'category_catalog' tile.pk %}">
+          <img src="{% static 'img/catalog/' %}{{ tile.image }}" alt="{{ tile.label }}">
+          <span>{{ tile.label }}</span>
+        </a>
+      {% endfor %}
+    </div>
+    <p class="home-center"><a class="login-pill" href="{% url 'catalog' %}">Перейти в каталог</a></p>
+  </section>
+
+  <section class="home-section">
+    <h2>Собери команду мечты</h2>
+    <div class="home-accordion" data-accordion>
+      <article class="acc-panel is-open">
+        <button class="acc-tab" type="button">Собери команду на мероприятие</button>
+        <div class="acc-body">
+          <div class="acc-text">
+            <h3>Собери команду на мероприятие</h3>
+            <p>Создайте проект и подберите специалистов на каждую роль: площадку, ведущего, фотографа, декоратора. Вся команда праздника собирается в одном месте — не нужно держать в голове десятки переписок.</p>
+          </div>
+          <img src="{% static 'img/home/utp-team.jpg' %}" alt="Страница проекта">
+        </div>
+      </article>
+      <article class="acc-panel">
+        <button class="acc-tab" type="button">Бронируй дату в один клик</button>
+        <div class="acc-body">
+          <div class="acc-text">
+            <h3>Бронируй дату в один клик</h3>
+            <p>Календарь показывает занятость специалиста: свободные дни отмечены фиолетовым. Выберите дату, услугу и отправьте заявку — специалист подтвердит бронь, и день будет закреплён за вами.</p>
+          </div>
+          <img src="{% static 'img/home/utp-booking.jpg' %}" alt="Календарь занятости">
+        </div>
+      </article>
+      <article class="acc-panel">
+        <button class="acc-tab" type="button">Сохраняй в избранное</button>
+        <div class="acc-body">
+          <div class="acc-text">
+            <h3>Сохраняй в избранное</h3>
+            <p>Отмечайте понравившихся специалистов сердечком и возвращайтесь к ним в любой момент — они ждут вас в разделе «Избранное» личного кабинета.</p>
+          </div>
+          <img src="{% static 'img/home/utp-favorites.jpg' %}" alt="Раздел избранного">
+        </div>
+      </article>
+      <article class="acc-panel">
+        <button class="acc-tab" type="button">Читай отзывы с фото</button>
+        <div class="acc-body">
+          <div class="acc-text">
+            <h3>Читай отзывы с фото</h3>
+            <p>Отзывы оставляют только те, кто действительно работал со специалистом. Смотрите честные истории с фотографиями и делитесь своими после завершённого проекта.</p>
+          </div>
+          <img src="{% static 'img/home/utp-reviews.jpg' %}" alt="Отзывы специалиста">
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="home-section home-cta">
+    <h2>Найди специалиста для своего праздника уже сегодня</h2>
+    <p>Площадки, ведущие, фотографы и десятки других профессионалов ждут вашей заявки.</p>
+    <a class="login-pill" href="{% url 'catalog' %}">Забронировать</a>
+  </section>
+
+  <script>
+    document.querySelectorAll("[data-accordion]").forEach((accordion) => {
+      accordion.querySelectorAll(".acc-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          accordion.querySelectorAll(".acc-panel").forEach((panel) => {
+            panel.classList.remove("is-open");
+          });
+          tab.closest(".acc-panel").classList.add("is-open");
+        });
+      });
+    });
+  </script>
 {% endblock %}

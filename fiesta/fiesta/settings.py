@@ -31,6 +31,7 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
+    'unfold',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -52,6 +53,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'fiesta.middleware.Custom404Middleware',
 ]
 
 ROOT_URLCONF = 'fiesta.urls'
@@ -137,5 +139,30 @@ MAILERS = {
     },
 }
 
+DEFAULT_FROM_EMAIL = "Fiesta <noreply@fiesta.local>"
+
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Админка (django-unfold)
+
+UNFOLD = {
+    "SITE_TITLE": "Fiesta — администрирование",
+    "SITE_HEADER": "Fiesta",
+    "SITE_SYMBOL": "celebration",
+    "COLORS": {
+        "primary": {
+            "50": "244 241 254",
+            "100": "233 228 253",
+            "200": "211 201 251",
+            "300": "189 174 251",
+            "400": "168 153 243",
+            "500": "147 128 240",
+            "600": "124 99 232",
+            "700": "101 71 220",
+            "800": "79 51 192",
+            "900": "61 40 158",
+            "950": "37 24 96",
+        },
+    },
+}

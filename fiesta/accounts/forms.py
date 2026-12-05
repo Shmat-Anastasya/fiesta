@@ -1,4 +1,6 @@
 from django.contrib.auth import authenticate
+from django.contrib.auth.forms import PasswordResetForm as DjangoPasswordResetForm
+from django.contrib.auth.forms import SetPasswordForm as DjangoSetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.forms import (
@@ -40,6 +42,26 @@ class LoginForm(Form):
                 raise ValidationError("Неверная почта или пароль")
             self.user = user
         return cleaned
+
+
+class StyledPasswordResetForm(DjangoPasswordResetForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        email = self.fields["email"]
+        email.label = "Электронная почта"
+        email.widget.attrs["class"] = "input"
+        email.widget.attrs["placeholder"] = "Электронная почта"
+
+
+class StyledSetPasswordForm(DjangoSetPasswordForm):
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "input"
+        self.fields["new_password1"].label = "Введите пароль"
+        self.fields["new_password1"].widget.attrs["placeholder"] = "Введите пароль"
+        self.fields["new_password2"].label = "Подтвердите пароль"
+        self.fields["new_password2"].widget.attrs["placeholder"] = "Подтвердите пароль"
 
 
 class CustomerRegistrationForm(Form):

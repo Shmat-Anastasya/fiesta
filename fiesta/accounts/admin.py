@@ -1,4 +1,5 @@
 from django.contrib import admin
+from unfold.admin import ModelAdmin, TabularInline
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
@@ -18,7 +19,7 @@ class AccountChangeForm(UserChangeForm):
 
 
 @admin.register(Account)
-class AccountAdmin(UserAdmin):
+class AccountAdmin(UserAdmin, ModelAdmin):
     form = AccountChangeForm
     add_form = AccountCreationForm
     model = Account
@@ -54,24 +55,24 @@ class AccountAdmin(UserAdmin):
     )
 
 @admin.register(UserProfile)
-class UserProfileAdmin(admin.ModelAdmin):
+class UserProfileAdmin(ModelAdmin):
     list_display = ("last_name", "first_name", "city", "account")
     search_fields = ("last_name", "first_name", "account__email")
 
 
 @admin.register(SpecialistProfile)
-class SpecialistProfileAdmin(admin.ModelAdmin):
+class SpecialistProfileAdmin(ModelAdmin):
     list_display = ("last_name", "first_name", "category", "city", "account")
     search_fields = ("last_name", "first_name", "account__email")
 
 @admin.register(ContactMessage)
-class ContactMessageAdmin(admin.ModelAdmin):
+class ContactMessageAdmin(ModelAdmin):
     list_display = ("name", "email", "is_read", "created_at")
     list_filter = ("is_read",)
     search_fields = ("name", "email", "text")
 
 @admin.register(AdminLog)
-class AdminLogAdmin(admin.ModelAdmin):
+class AdminLogAdmin(ModelAdmin):
     list_display = ("created_at", "actor", "action", "entity", "entity_id")
     list_filter = ("entity",)
     search_fields = ("action", "entity", "detail")    

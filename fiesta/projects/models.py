@@ -320,3 +320,57 @@ class ReviewPhoto(models.Model):
 
     def __str__(self):
         return f"{self.review} — {self.sort_order}"
+
+
+class Booking(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Ожидает ответа"
+        ACCEPTED = "accepted", "Принята"
+        DECLINED = "declined", "Отклонена"
+        CANCELLED = "cancelled", "Отменена"
+
+    customer = models.ForeignKey(
+        "accounts.UserProfile",
+        on_delete=models.CASCADE,
+        related_name="bookings",
+        verbose_name="Заказчик",
+    )
+    specialist = models.ForeignKey(
+        "accounts.SpecialistProfile",
+        on_delete=models.CASCADE,
+        related_name="bookings",
+        verbose_name="Специалист",
+    )
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name="bookings",
+        verbose_name="Проект",
+        null=True,
+        blank=True,
+    )
+    service = models.ForeignKey(
+        "catalog.ServicePackage",
+        on_delete=models.PROTECT,
+        related_name="bookings",
+        verbose_name="Услуга",
+    )
+    date = models.DateField("Дата мероприятия")
+    message = models.TextField("Сообщение", blank=True)
+    status = models.CharField(
+        "Статус",
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField("Когда создана", auto_now_add=True)
+    decided_at = models.DateTimeField("Когда решена", null=True, blank=True)
+
+    class Meta:
+        db_table = "booking"
+        verbose_name = "Бронь"
+        verbose_name_plural = "Брони"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.customer} — {self.specialist} ({self.date})"

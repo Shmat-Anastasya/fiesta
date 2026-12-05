@@ -247,8 +247,20 @@ def specialists_count(count):
     return f"{count} {word}"
 
 
+HOME_MOSAIC = ["Площадка", "Организатор", "Ведущий", "Диджей", "Видеограф"]
+
+
 def home(request):
-    return render(request, "catalog/home.html")
+    tiles = []
+    for name in HOME_MOSAIC:
+        category = Category.objects.filter(name=name, is_hidden=False).first()
+        if category is None:
+            continue
+        _, image, label, _ = TILES.get(
+            name, ("", "photo.jpg", category.name, "")
+        )
+        tiles.append({"pk": category.pk, "label": label, "image": image})
+    return render(request, "catalog/home.html", {"mosaic": tiles})
 
 
 TILES = {
@@ -488,6 +500,7 @@ class SpecialistDetailView(DetailView):
         context["main_photos"] = photos
         context["gallery_side"] = photos[1:5]
         context["gallery_more"] = max(len(photos) - 5, 0)
+        context["gallery_rest"] = photos[5:]
         albums = {}
         for photo in specialist.photos.filter(kind=Photo.Kind.ALBUM).order_by(
             "album_title", "-is_cover", "sort_order"
