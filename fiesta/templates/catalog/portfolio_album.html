@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} — Портфолио — Fiesta{% endblock %}
+
+{% block content %}
+  <p class="crumbs"><a href="{% url 'home' %}">Главная</a> &gt; <a href="{% url 'cabinet' %}">Личный кабинет</a> &gt; <a href="{% url 'portfolio' %}">Портфолио</a> &gt; {{ title }}</p>
+  <div class="cabinet">
+  {% include "cabinet_nav.html" %}
+  <div class="cabinet-body">
+  <h1>{{ title }}</h1>
+  <p class="hint">{{ photos|length }} из 20 фото{% if not profile.category.is_hidden %} · <a class="review-open" href="{% url 'album_detail' profile.pk title %}">Как видят посетители</a>{% endif %}</p>
+
+  <form class="stack" method="post">
+    {% csrf_token %}
+    <label for="{{ form.album_title.id_for_label }}">{{ form.album_title.label }}</label>
+    {{ form.album_title }}
+    {% for error in form.album_title.errors %}
+      <p class="errors">{{ error }}</p>
+    {% endfor %}
+    <div class="service-form-actions">
+      <button type="submit" name="action" value="rename">Сохранить название</button>
+    </div>
+  </form>
+
+  <h2>Фотографии</h2>
+  <div class="anketa-photos">
+    {% for photo in photos %}
+      <article class="anketa-photo">
+        <img src="{{ photo.image.url }}" alt="">
+        <form method="post" class="album-photo-actions">
+          {% csrf_token %}
+          <input type="hidden" name="photo" value="{{ photo.pk }}">
+          {% if photo.is_cover %}
+            <p class="hint">Обложка</p>
+          {% else %}
+            <button class="photo-delete" type="submit" name="action" value="cover">Сделать обложкой</button>
+          {% endif %}
+          <button class="photo-delete" type="submit" name="action" value="delete_photo" onclick="return confirm('Удалить это фото?')">Удалить</button>
+        </form>
+      </article>
+    {% endfor %}
+  </div>
+
+  {% if photos|length < 20 %}
+    <form class="stack album-add" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <label for="images">Добавить фото: jpeg или png, до 5 МБ</label>
+      <input class="input" id="images" type="file" name="images" accept=".jpg,.jpeg,.png" multiple>
+      <div class="service-form-actions">
+        <button type="submit" name="action" value="add">Добавить фото</button>
+      </div>
+    </form>
+  {% endif %}
+
+  <form method="post" class="album-delete">
+    {% csrf_token %}
+    <button class="bk-btn bk-btn--outline" type="submit" name="action" value="delete_album" onclick="return confirm('Удалить альбом «{{ title|escapejs }}» со всеми фото?')">Удалить альбом</button>
+  </form>
+  </div>
+  </div>
+{% endblock %}

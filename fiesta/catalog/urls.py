@@ -28,4 +28,10 @@ urlpatterns = [
     ),
     path("profile/questionnaire/", views.questionnaire, name="questionnaire"),
     path("profile/portfolio/", views.portfolio, name="portfolio"),
+    path(
+        "profile/portfolio/album/<str:title>/",
+        views.portfolio_album,
+        name="portfolio_album",
+    ),
+    path("profile/services/", views.services, name="services"),
 ]

@@ -16,7 +16,7 @@ from django.forms import (
 
 from accounts.models import SpecialistProfile
 
-from .models import Category
+from .models import Category, ServicePackage
 
 
 class CatalogFilterForm(Form):
@@ -94,12 +94,54 @@ class QuestionnaireForm(ModelForm):
         return text
 
 
+class ServicePackageForm(ModelForm):
+    class Meta:
+        model = ServicePackage
+        fields = ["title", "hours", "season_from", "season_to", "description", "included"]
+        labels = {
+            "title": "Название услуги",
+            "hours": "Длительность, часов",
+            "season_from": "Цена от, BYN",
+            "season_to": "Цена до, BYN",
+            "description": "Описание",
+            "included": "Что входит",
+        }
+        widgets = {
+            "description": Textarea(attrs={"rows": 4}),
+            "included": Textarea(attrs={"rows": 4}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["title"].widget.attrs["placeholder"] = "Например, «Мини-съёмка»"
+        self.fields["hours"].widget.attrs["placeholder"] = "Необязательно"
+        self.fields["included"].widget.attrs["placeholder"] = "Каждый пункт с новой строки"
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "input")
+
+    def clean(self):
+        data = super().clean()
+        low = data.get("season_from")
+        high = data.get("season_to")
+        if low is not None and low < 0:
+            self.add_error("season_from", "Цена не может быть меньше нуля")
+        if low is not None and high is not None and high < low:
+            self.add_error("season_to", "Цена «до» не может быть меньше цены «от»")
+        return data
+
+
 class PortfolioForm(Form):
     album_title = CharField(label="Название альбома", max_length=50)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["album_title"].widget.attrs["class"] = "input"
+
+    def clean_album_title(self):
+        title = self.cleaned_data["album_title"].strip()
+        if "/" in title:
+            raise ValidationError("Название не должно содержать «/»")
+        return title
 
 
 class QuestionForm(Form):

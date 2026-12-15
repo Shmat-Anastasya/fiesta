@@ -17,7 +17,13 @@ from accounts.models import Account, ContactMessage, SpecialistProfile, UserProf
 from projects.forms import AddSpecialistForm, ReviewForm
 from projects.models import Favorite, Project, Review, ReviewPhoto
 
-from .forms import CatalogFilterForm, PortfolioForm, QuestionForm, QuestionnaireForm
+from .forms import (
+    CatalogFilterForm,
+    PortfolioForm,
+    QuestionForm,
+    QuestionnaireForm,
+    ServicePackageForm,
+)
 from .models import (
     AvailabilityRule,
     Category,
@@ -25,6 +31,7 @@ from .models import (
     DetailOption,
     EventType,
     Photo,
+    ServicePackage,
     SpecialistPrice,
 )
 
@@ -838,56 +845,181 @@ def _photo_error(image):
     return ""
 
 
+def _album_photos(profile, title):
+    return profile.photos.filter(kind=Photo.Kind.ALBUM, album_title=title)
+
+
+def _add_album_photos(request, profile, title, success="Фото добавлены"):
+    images = request.FILES.getlist("images")
+    photos = _album_photos(profile, title)
+    already = photos.count()
+    if not images:
+        messages.error(request, "Выберите хотя бы одно фото")
+        return False
+    if already + len(images) > 20:
+        messages.error(request, "В одном альбоме не больше 20 фото")
+        return False
+    has_cover = photos.filter(is_cover=True).exists()
+    added = 0
+    for image in images:
+        error = _photo_error(image)
+        if error:
+            messages.error(request, error)
+            continue
+        already += 1
+        Photo.objects.create(
+            specialist=profile,
+            kind=Photo.Kind.ALBUM,
+            album_title=title,
+            image=image,
+            is_cover=not has_cover,
+            sort_order=already,
+        )
+        has_cover = True
+        added += 1
+    if added:
+        messages.success(request, success)
+    return added > 0
+
+
 @login_required
 def portfolio(request):
     profile = _specialist_or_redirect(request)
     if profile is None:
         return redirect("cabinet")
     form = PortfolioForm(request.POST or None)
-    if request.method == "POST" and "delete_photo" in request.POST:
-        profile.photos.filter(
-            pk=request.POST.get("delete_photo"),
-            kind=Photo.Kind.ALBUM,
-        ).delete()
-        return redirect("portfolio")
     if request.method == "POST" and form.is_valid():
         title = form.cleaned_data["album_title"]
         images = request.FILES.getlist("images")
-        already = profile.photos.filter(
-            kind=Photo.Kind.ALBUM, album_title=title
-        ).count()
-        if not images:
-            messages.error(request, "Выберите хотя бы одно фото")
-        elif already + len(images) > 20:
-            messages.error(request, "В одном альбоме не больше 20 фото")
+        photo_errors = [error for error in map(_photo_error, images) if error]
+        if _album_photos(profile, title).exists():
+            form.add_error("album_title", "Альбом с таким названием уже есть")
+        elif not images:
+            form.add_error(None, "Выберите хотя бы одно фото")
+        elif len(images) > 20:
+            form.add_error(None, "В одном альбоме не больше 20 фото")
+        elif photo_errors:
+            form.add_error(None, photo_errors[0])
         else:
-            has_cover = profile.photos.filter(
-                kind=Photo.Kind.ALBUM, album_title=title, is_cover=True
-            ).exists()
-            for image in images:
-                error = _photo_error(image)
-                if error:
-                    messages.error(request, error)
-                    continue
-                already += 1
-                Photo.objects.create(
-                    specialist=profile,
-                    kind=Photo.Kind.ALBUM,
-                    album_title=title,
-                    image=image,
-                    is_cover=not has_cover,
-                    sort_order=already,
-                )
-                has_cover = True
-            messages.success(request, "Фото добавлены в портфолио")
-            return redirect("portfolio")
+            _add_album_photos(request, profile, title, "Портфолио создано")
+            return redirect("portfolio_album", title=title)
     albums = {}
     for photo in profile.photos.filter(kind=Photo.Kind.ALBUM).order_by(
-        "album_title", "sort_order"
+        "album_title", "-is_cover", "sort_order"
     ):
         albums.setdefault(photo.album_title or "Альбом", []).append(photo)
     return render(
         request,
         "catalog/portfolio.html",
-        {"form": form, "section": "portfolio", "albums": albums.items()},
+        {"section": "portfolio", "albums": albums.items(), "form": form},
+    )
+
+
+@login_required
+def portfolio_album(request, title):
+    profile = _specialist_or_redirect(request)
+    if profile is None:
+        return redirect("cabinet")
+    photos = _album_photos(profile, title)
+    if not photos.exists():
+        raise Http404
+    form = PortfolioForm(initial={"album_title": title})
+    action = request.POST.get("action")
+
+    if request.method == "POST" and action == "rename":
+        form = PortfolioForm(request.POST)
+        if form.is_valid():
+            new_title = form.cleaned_data["album_title"]
+            if new_title != title and _album_photos(profile, new_title).exists():
+                form.add_error("album_title", "Альбом с таким названием уже есть")
+            else:
+                photos.update(album_title=new_title)
+                messages.success(request, "Название сохранено")
+                return redirect("portfolio_album", title=new_title)
+    elif request.method == "POST" and action == "add":
+        _add_album_photos(request, profile, title)
+        return redirect("portfolio_album", title=title)
+    elif request.method == "POST" and action == "cover":
+        photo = get_object_or_404(photos, pk=request.POST.get("photo"))
+        photos.update(is_cover=False)
+        photo.is_cover = True
+        photo.save(update_fields=["is_cover"])
+        messages.success(request, "Обложка изменена")
+        return redirect("portfolio_album", title=title)
+    elif request.method == "POST" and action == "delete_photo":
+        get_object_or_404(photos, pk=request.POST.get("photo")).delete()
+        rest = photos.order_by("sort_order")
+        if not rest.exists():
+            messages.success(request, "Альбом удалён")
+            return redirect("portfolio")
+        if not rest.filter(is_cover=True).exists():
+            first = rest.first()
+            first.is_cover = True
+            first.save(update_fields=["is_cover"])
+        messages.success(request, "Фото удалено")
+        return redirect("portfolio_album", title=title)
+    elif request.method == "POST" and action == "delete_album":
+        photos.delete()
+        messages.success(request, "Альбом удалён")
+        return redirect("portfolio")
+
+    return render(
+        request,
+        "catalog/portfolio_album.html",
+        {
+            "section": "portfolio",
+            "form": form,
+            "title": title,
+            "photos": photos.order_by("-is_cover", "sort_order"),
+            "profile": profile,
+        },
+    )
+
+
+@login_required
+def services(request):
+    profile = _specialist_or_redirect(request)
+    if profile is None:
+        return redirect("cabinet")
+    editing = None
+    edit_pk = request.POST.get("package") or request.GET.get("edit")
+    if edit_pk:
+        editing = get_object_or_404(ServicePackage, pk=edit_pk, specialist=profile)
+
+    if request.method == "POST" and request.POST.get("action") in ("delete", "toggle"):
+        if request.POST["action"] == "toggle":
+            editing.is_hidden = not editing.is_hidden
+            editing.save(update_fields=["is_hidden"])
+            messages.success(
+                request, "Услуга скрыта" if editing.is_hidden else "Услуга снова видна"
+            )
+        elif editing.bookings.exists():
+            messages.error(
+                request, "По этой услуге есть брони, поэтому её можно только скрыть"
+            )
+        else:
+            editing.delete()
+            messages.success(request, "Услуга удалена")
+        return redirect("services")
+
+    form = ServicePackageForm(request.POST or None, instance=editing)
+    if request.method == "POST" and form.is_valid():
+        package = form.save(commit=False)
+        package.specialist = profile
+        package.save()
+        messages.success(request, "Услуга сохранена" if editing else "Услуга добавлена")
+        return redirect("services")
+
+    packages = profile.packages.order_by("is_hidden", "season_from", "pk")
+    for package in packages:
+        package.hours_label = hours_phrase(package.hours)
+    return render(
+        request,
+        "catalog/services.html",
+        {
+            "form": form,
+            "editing": editing,
+            "packages": packages,
+            "section": "services",
+        },
     )

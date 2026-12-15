@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Портфолио — Fiesta{% endblock %}
 
@@ -8,34 +9,75 @@
   {% include "cabinet_nav.html" %}
   <div class="cabinet-body">
   <h1>Портфолио</h1>
-  <form class="stack" method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    <label for="{{ form.album_title.id_for_label }}">{{ form.album_title.label }}</label>
-    {{ form.album_title }}
-    {% for error in form.album_title.errors %}
-      <p class="errors">{{ error }}</p>
-    {% endfor %}
-    <label for="images">Фото jpeg или png, до 5 МБ, не больше 20 в альбоме</label>
-    <input class="input" id="images" type="file" name="images" accept=".jpg,.jpeg,.png" multiple>
-    <button type="submit">Добавить</button>
-  </form>
-  {% for title, photos in albums %}
-    <h2>{{ title }}</h2>
-    <div class="anketa-photos">
-      {% for photo in photos %}
-        <article class="anketa-photo">
-          <img src="{{ photo.image.url }}" alt="">
-          {% if photo.is_cover %}<p class="hint">Обложка</p>{% endif %}
-          <form method="post">
-            {% csrf_token %}
-            <button class="photo-delete" type="submit" name="delete_photo" value="{{ photo.pk }}">Удалить</button>
-          </form>
+  <button class="spec-btn portfolio-create" type="button" onclick="document.getElementById('portfolio-dialog').showModal()">Создать портфолио</button>
+  {% if albums %}
+    <div class="spec-portfolio cabinet-portfolio">
+      {% for title, photos in albums %}
+        <article class="person portfolio-card">
+          <a href="{% url 'portfolio_album' title %}">
+            <span class="photo-frame">
+              <img class="photo" src="{{ photos.0.image.url }}" alt="">
+              <span class="portfolio-title">{{ title }}</span>
+            </span>
+          </a>
+          <p class="hint">{{ photos|length }} фото</p>
         </article>
       {% endfor %}
     </div>
-  {% empty %}
-    <p>Альбомов пока нет.</p>
-  {% endfor %}
+  {% else %}
+    <p class="hint">Альбомов пока нет. Нажмите «Создать портфолио», чтобы добавить первый.</p>
+  {% endif %}
   </div>
   </div>
+
+  <dialog class="popup review-dialog review-form" id="portfolio-dialog"{% if form.errors %} data-open-on-load{% endif %}>
+    <form class="review-sheet" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <button class="popup-close" type="button" onclick="this.closest('dialog').close()" aria-label="Закрыть">
+        <img src="{% static 'img/icons/close.svg' %}" alt="" width="22" height="22">
+      </button>
+      <h2>Новое портфолио</h2>
+      <label class="review-field-label" for="{{ form.album_title.id_for_label }}">{{ form.album_title.label }}</label>
+      {{ form.album_title }}
+      {% for error in form.album_title.errors %}
+        <p class="errors">{{ error }}</p>
+      {% endfor %}
+      <input id="portfolio-photos" type="file" name="images" accept=".jpg,.jpeg,.png" multiple hidden>
+      <button class="review-photos-add" type="button">+ Фотографии</button>
+      <p class="review-photo-names" id="portfolio-photo-names">jpeg или png, до 5 МБ, не больше 20 фото</p>
+      <div class="portfolio-thumbs" id="portfolio-thumbs"></div>
+      {% for error in form.non_field_errors %}
+        <p class="errors">{{ error }}</p>
+      {% endfor %}
+      <button type="submit">Создать портфолио</button>
+    </form>
+  </dialog>
+{% endblock %}
+
+{% block extrascripts %}
+  <script>
+    const dialog = document.getElementById("portfolio-dialog");
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    if (dialog.hasAttribute("data-open-on-load")) dialog.showModal();
+
+    const photoInput = document.getElementById("portfolio-photos");
+    const photoNames = document.getElementById("portfolio-photo-names");
+    const thumbs = document.getElementById("portfolio-thumbs");
+    dialog.querySelector(".review-photos-add").addEventListener("click", () => photoInput.click());
+    photoInput.addEventListener("change", () => {
+      thumbs.querySelectorAll("img").forEach((img) => URL.revokeObjectURL(img.src));
+      thumbs.innerHTML = "";
+      const files = [...photoInput.files];
+      files.forEach((file) => {
+        const img = document.createElement("img");
+        img.src = URL.createObjectURL(file);
+        img.alt = file.name;
+        img.title = file.name;
+        thumbs.append(img);
+      });
+      photoNames.hidden = files.length > 0;
+    });
+  </script>
 {% endblock %}

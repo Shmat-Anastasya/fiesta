@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Услуги — Fiesta{% endblock %}
+
+{% block content %}
+  <p class="crumbs"><a href="{% url 'home' %}">Главная</a> &gt; <a href="{% url 'cabinet' %}">Личный кабинет</a> &gt; Услуги</p>
+  <div class="cabinet">
+  {% include "cabinet_nav.html" %}
+  <div class="cabinet-body">
+  <h1>Услуги</h1>
+  <p class="hint">Услуги показываются на вашей странице и в форме бронирования. Самая низкая цена «от» выводится в карточке каталога.</p>
+
+  <h2>{% if editing %}Изменить услугу{% else %}Новая услуга{% endif %}</h2>
+  <form class="stack" method="post">
+    {% csrf_token %}
+    {% if editing %}<input type="hidden" name="package" value="{{ editing.pk }}">{% endif %}
+    {% for field in form %}
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% for error in field.errors %}
+        <p class="errors">{{ error }}</p>
+      {% endfor %}
+    {% endfor %}
+    <div class="service-form-actions">
+      <button type="submit">{% if editing %}Сохранить{% else %}Добавить услугу{% endif %}</button>
+      {% if editing %}<a class="review-open" href="{% url 'services' %}">Отмена</a>{% endif %}
+    </div>
+  </form>
+
+  <h2>Мои услуги</h2>
+  {% if packages %}
+    <div class="service-list">
+      {% for package in packages %}
+        <article class="service-item{% if package.is_hidden %} is-hidden{% endif %}">
+          <div class="service-head">
+            <h3>{{ package.title }}</h3>
+            <p class="service-price">
+              {{ package.season_from|floatformat:0 }}{% if package.season_to != package.season_from %}–{{ package.season_to|floatformat:0 }}{% endif %} BYN
+            </p>
+          </div>
+          {% if package.hours_label or package.is_hidden %}
+            <p class="hint">{{ package.hours_label }}{% if package.hours_label and package.is_hidden %} · {% endif %}{% if package.is_hidden %}Скрыта — не видна посетителям{% endif %}</p>
+          {% endif %}
+          {% if package.description %}<p class="service-text">{{ package.description|linebreaksbr }}</p>{% endif %}
+          {% if package.included %}
+            <p class="service-label">Что входит</p>
+            <p class="service-text">{{ package.included|linebreaksbr }}</p>
+          {% endif %}
+          <div class="service-actions">
+            <a class="bk-btn bk-btn--outline" href="?edit={{ package.pk }}">Изменить</a>
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="package" value="{{ package.pk }}">
+              <button class="bk-btn bk-btn--outline" type="submit" name="action" value="toggle">{% if package.is_hidden %}Показать{% else %}Скрыть{% endif %}</button>
+              <button class="bk-btn bk-btn--outline" type="submit" name="action" value="delete" onclick="return confirm('Удалить услугу «{{ package.title|escapejs }}»?')">Удалить</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>Услуг пока нет. Добавьте первую — без неё вас нельзя будет забронировать.</p>
+  {% endif %}
+  </div>
+  </div>
+{% endblock %}
