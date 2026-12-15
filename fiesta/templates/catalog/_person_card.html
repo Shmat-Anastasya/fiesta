@@ -14,11 +14,13 @@
     </form>
   {% endif %}
   <a href="{{ specialist.get_absolute_url }}">
-    {% if specialist.main_photo_list %}
-      <img class="photo" src="{{ specialist.main_photo_list.0.image.url }}" alt="">
-    {% else %}
-      <div class="photo photo-empty">{{ specialist.first_name|first }}</div>
-    {% endif %}
+    <span class="photo-frame">
+      {% if specialist.main_photo_list %}
+        <img class="photo" src="{{ specialist.main_photo_list.0.image.url }}" alt="">
+      {% else %}
+        <div class="photo photo-empty">{{ specialist.first_name|first }}</div>
+      {% endif %}
+    </span>
     <h2>{{ specialist.last_name }} {{ specialist.first_name }}</h2>
     <p class="person-rating">
       <img src="{% static 'img/icons/star.svg' %}" alt="">
@@ -26,8 +28,8 @@
       {{ specialist.review_count|ru_reviews }}
     </p>
     <p class="person-price">
-      {% if specialist.service_price %}
-        Услуги от {{ specialist.service_price|floatformat:0 }} BYN
+      {% if specialist.effective_price %}
+        Услуги от {{ specialist.effective_price|floatformat:0 }} BYN
       {% elif specialist.hour_price %}
         от {{ specialist.hour_price|floatformat:0 }} BYN в час
       {% else %}

@@ -1,8 +1,18 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LogoutView
+from django.contrib.auth.tokens import default_token_generator
+from django.contrib.auth.views import (
+    LogoutView,
+    PasswordResetDoneView,
+    PasswordResetView,
+)
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from .forms import (
     CustomerRegistrationForm,
@@ -85,6 +95,34 @@ def cabinet(request):
         "accounts/cabinet.html",
         {"form": form, "profile": profile, "section": "main"},
     )
+
+
+def email_check(request):
+    email = Account.objects.normalize_email(request.GET.get("email", "")).strip()
+    taken = bool(email) and Account.objects.filter(email__iexact=email).exists()
+    return JsonResponse({"taken": taken})
+
+
+class DemoPasswordResetView(PasswordResetView):
+    def form_valid(self, form):
+        if not settings.PASSWORD_RESET_DEMO:
+            return super().form_valid(form)
+        self.request.session.pop("reset_link", None)
+        user = next(iter(form.get_users(form.cleaned_data["email"])), None)
+        if user is not None:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            path = reverse("password_reset_confirm", args=[uid, token])
+            self.request.session["reset_link"] = self.request.build_absolute_uri(path)
+        return redirect(self.get_success_url())
+
+
+class DemoPasswordResetDoneView(PasswordResetDoneView):
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["demo"] = settings.PASSWORD_RESET_DEMO
+        context["reset_link"] = self.request.session.pop("reset_link", None)
+        return context
 
 
 logout_view = LogoutView.as_view()

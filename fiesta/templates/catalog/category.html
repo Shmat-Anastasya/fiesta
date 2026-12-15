@@ -4,7 +4,7 @@
 {% block title %}{{ category_title }} — Fiesta{% endblock %}
 
 {% block content %}
-  <p class="crumbs category-crumbs"><a href="{% url 'home' %}">Главная</a> › <a href="{% url 'catalog' %}">Каталог</a> › {{ category_title }}</p>
+  <p class="crumbs category-crumbs"><a href="{% url 'home' %}">Главная</a> &gt; <a href="{% url 'catalog' %}">Каталог</a> &gt; {{ category_title }}</p>
   <div class="category-board">
     <form method="get" class="category-tools" onchange="this.requestSubmit()">
     <div class="category-top">

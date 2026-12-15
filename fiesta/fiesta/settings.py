@@ -141,6 +141,10 @@ MAILERS = {
 
 DEFAULT_FROM_EMAIL = "Fiesta <noreply@fiesta.local>"
 
+# Демо-режим восстановления пароля: ссылка показывается на странице вместо письма.
+# Перед реальным запуском выключить и настроить SMTP — иначе любой сбросит чужой пароль.
+PASSWORD_RESET_DEMO = True
+
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

@@ -114,10 +114,12 @@
         {% if albums %}
           <div class="spec-portfolio">
             {% for title, photos in albums %}
-              <article class="person">
+              <article class="person portfolio-card">
                 <a href="{% url 'album_detail' specialist.pk title %}">
-                  <img class="photo" src="{{ photos.0.image.url }}" alt="">
-                  <h2>{{ title }}</h2>
+                  <span class="photo-frame">
+                    <img class="photo" src="{{ photos.0.image.url }}" alt="">
+                    <span class="portfolio-title">{{ title }}</span>
+                  </span>
                 </a>
               </article>
             {% endfor %}
@@ -240,8 +242,8 @@
                       <span class="hint">Нет отзывов</span>
                     {% endif %}
                   </p>
-                  {% if item.service_price %}
-                    <p class="person-price">от {{ item.service_price|floatformat:0 }} BYN</p>
+                  {% if item.effective_price %}
+                    <p class="person-price">от {{ item.effective_price|floatformat:0 }} BYN</p>
                   {% endif %}
                 </a>
               </article>
@@ -252,9 +254,13 @@
     </div>
 
     <aside class="spec-card">
-      <button class="login-pill spec-action" type="button" onclick="document.getElementById('ask-dialog').showModal()">Задать вопрос специалисту</button>
+      {% if main_photos %}
+        <img class="spec-card-avatar" src="{{ main_photos.0.image.url }}" alt="">
+      {% else %}
+        <img class="spec-card-avatar" src="{% static 'img/icons/user.svg' %}" alt="">
+      {% endif %}
+      <p class="spec-card-name">{{ specialist.first_name }} {{ specialist.last_name }}</p>
       <div class="spec-contacts">
-        <h2>Контакты</h2>
         {% if contacts.phone %}
           <a href="tel:{{ contacts.phone }}">{{ contacts.phone }}</a>
         {% endif %}
@@ -279,11 +285,14 @@
           {% endif %}
         </div>
       </div>
+      <button class="spec-btn" type="button" onclick="document.getElementById('ask-dialog').showModal()">Задать вопрос</button>
       {% if add_form %}
-        <button class="login-pill spec-action" type="button" onclick="document.getElementById('project-dialog').showModal()">Добавить в проект</button>
-        <p class="hint">В проекте роль будет «{{ specialist.category }}».</p>
+        <div class="spec-card-foot">
+          <button class="spec-btn spec-btn--outline" type="button" onclick="document.getElementById('project-dialog').showModal()">Добавить в проект</button>
+          <p class="hint">В проекте роль будет «{{ specialist.category }}».</p>
+        </div>
       {% elif not user.is_authenticated %}
-        <a class="login-pill spec-action" href="{% url 'login' %}">Добавить в проект</a>
+        <a class="spec-btn spec-btn--outline" href="{% url 'login' %}">Добавить в проект</a>
       {% endif %}
     </aside>
     </div>
@@ -296,12 +305,17 @@
         <img src="{% static 'img/icons/close.svg' %}" alt="" width="22" height="22">
       </button>
       <h2>Задать вопрос специалисту</h2>
-      <p class="hint">Оставьте вопрос — ответ придёт на почту.</p>
-      {% for field in question_form %}
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-      {% endfor %}
-      <button type="submit">Отправить сообщение</button>
+      {{ question_form.name }}
+      {% if not user.is_authenticated %}
+        {{ question_form.email }}
+      {% endif %}
+      <div class="date-field ask-date">
+        {{ question_form.event_date }}
+        <span>Дата мероприятия</span>
+      </div>
+      {{ question_form.guests }}
+      {{ question_form.text }}
+      <button type="submit">Отправить запрос</button>
     </form>
   </dialog>
 
@@ -390,6 +404,14 @@
       dialog.addEventListener("click", (event) => {
         if (event.target === dialog) dialog.close();
       });
+    });
+
+    // плейсхолдер «Дата мероприятия» прячется, когда дата выбрана
+    document.querySelectorAll("#ask-dialog .date-field input").forEach((input) => {
+      const wrap = input.closest(".date-field");
+      const sync = () => wrap.classList.toggle("has-value", Boolean(input.value));
+      input.addEventListener("change", sync);
+      sync();
     });
 
     document.querySelectorAll(".offer").forEach((card) => {

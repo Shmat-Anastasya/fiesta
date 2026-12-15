@@ -14,9 +14,10 @@ urlpatterns = [
         name="register_specialist",
     ),
     path("profile/", views.cabinet, name="cabinet"),
+    path("email-check/", views.email_check, name="email_check"),
     path(
         "password-reset/",
-        auth_views.PasswordResetView.as_view(
+        views.DemoPasswordResetView.as_view(
             form_class=StyledPasswordResetForm,
             template_name="accounts/password_reset.html",
             email_template_name="accounts/password_reset_email.html",
@@ -27,7 +28,7 @@ urlpatterns = [
     ),
     path(
         "password-reset/done/",
-        auth_views.PasswordResetDoneView.as_view(
+        views.DemoPasswordResetDoneView.as_view(
             template_name="accounts/password_reset_done.html",
         ),
         name="password_reset_done",

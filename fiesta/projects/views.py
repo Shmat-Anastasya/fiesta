@@ -11,7 +11,7 @@ from datetime import date, timedelta
 
 from accounts.models import Account, SpecialistProfile, UserProfile
 from catalog.models import CategoryPriceField, Photo
-from catalog.views import TILES, experience_phrase, rule_covers
+from catalog.views import TILES, experience_phrase, price_annotations, rule_covers
 
 from .forms import AddSpecialistForm, BookingForm, ProjectForm, ReplyForm, ReviewForm
 from .models import Booking, Favorite, Project, Review, RoleCandidate
@@ -71,16 +71,7 @@ def favorites(request):
             )
         )
         .annotate(
-            service_price=Min(
-                "specialist__prices__amount",
-                filter=Q(
-                    specialist__prices__price_field__kind__in=[
-                        CategoryPriceField.Kind.EVENT,
-                        CategoryPriceField.Kind.PERSON,
-                        CategoryPriceField.Kind.DAY,
-                    ]
-                ),
-            ),
+            **price_annotations("specialist__"),
             hour_price=Min(
                 "specialist__prices__amount",
                 filter=Q(
@@ -100,7 +91,7 @@ def favorites(request):
         .order_by("-created_at")
     )
     for item in items:
-        item.specialist.service_price = item.service_price
+        item.specialist.effective_price = item.effective_price
         item.specialist.hour_price = item.hour_price
         item.specialist.rating_value = item.rating_value
         item.specialist.review_count = item.review_count
@@ -124,13 +115,20 @@ def projects(request):
         messages.success(request, "Проект создан")
         return redirect("project_detail", pk=project.pk)
     tab = request.GET.get("tab", "all")
-    items = customer.projects.all()
+    items = customer.projects.annotate(
+        team_count=Count("role_candidates", distinct=True)
+    ).order_by("-pk")
     if tab == Project.Status.IN_PROGRESS:
         items = items.filter(status=Project.Status.IN_PROGRESS)
     elif tab == Project.Status.COMPLETED:
         items = items.filter(status=Project.Status.COMPLETED)
     else:
         tab = "all"
+    for project in items:
+        project.date_label = (
+            f"{project.event_date.day} {MONTHS_GEN[project.event_date.month - 1]} "
+            f"{project.event_date.year}"
+        )
     return render(
         request,
         "projects/projects.html",
@@ -164,7 +162,39 @@ def project_detail(request, pk):
             else:
                 messages.error(request, result)
         return redirect("project_detail", pk=project.pk)
-    team = project.role_candidates.select_related("specialist", "specialist__category")
+    team = (
+        project.role_candidates.select_related("specialist", "specialist__category")
+        .prefetch_related(
+            Prefetch(
+                "specialist__photos",
+                queryset=Photo.objects.filter(kind=Photo.Kind.MAIN),
+                to_attr="main_photo_list",
+            )
+        )
+        .annotate(
+            **price_annotations("specialist__"),
+            hour_price=Min(
+                "specialist__prices__amount",
+                filter=Q(
+                    specialist__prices__price_field__kind=CategoryPriceField.Kind.HOUR
+                ),
+            ),
+            rating_value=Avg(
+                "specialist__reviews__rating",
+                filter=Q(specialist__reviews__is_hidden=False),
+            ),
+            review_count=Count(
+                "specialist__reviews",
+                filter=Q(specialist__reviews__is_hidden=False),
+                distinct=True,
+            ),
+        )
+    )
+    for member in team:
+        member.specialist.effective_price = member.effective_price
+        member.specialist.hour_price = member.hour_price
+        member.specialist.rating_value = member.rating_value
+        member.specialist.review_count = member.review_count
     reviewed = set(project.reviews.values_list("specialist_id", flat=True))
     return render(
         request,
@@ -174,6 +204,9 @@ def project_detail(request, pk):
             "team": team,
             "reviewed": reviewed,
             "review_form": ReviewForm(),
+            "favorite_ids": set(
+                customer.favorites.values_list("specialist_id", flat=True)
+            ),
             "section": "projects",
         },
     )
@@ -499,7 +532,7 @@ def bookings(request):
                 messages.success(request, "Бронь отклонена")
             return redirect("bookings")
         items = profile.bookings.select_related(
-            "customer", "service", "project"
+            "customer", "service", "project", "project__event_type"
         )
         return render(
             request,
@@ -524,7 +557,13 @@ def bookings(request):
             messages.success(request, "Бронь отменена")
         return redirect("bookings")
     items = customer.bookings.select_related(
-        "specialist", "specialist__category", "service", "project"
+        "specialist", "specialist__category", "service", "project", "project__event_type"
+    ).prefetch_related(
+        Prefetch(
+            "specialist__photos",
+            queryset=Photo.objects.filter(kind=Photo.Kind.MAIN),
+            to_attr="main_photo_list",
+        )
     )
     return render(
         request,

@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.staticfiles import finders
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError
-from django.db.models import Avg, Count, F, Min, Prefetch, Q
+from django.db.models import Avg, Case, Count, DecimalField, F, Min, Prefetch, Q, When
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -33,6 +33,28 @@ SERVICE_KINDS = [
     CategoryPriceField.Kind.PERSON,
     CategoryPriceField.Kind.DAY,
 ]
+
+
+def price_annotations(prefix=""):
+    """Минимальная цена специалиста: меньшая из расценок анкеты и пакетов услуг.
+    effective_price — то, что показываем в карточке и по чем сортируем."""
+    return {
+        "service_price": Min(
+            f"{prefix}prices__amount",
+            filter=Q(**{f"{prefix}prices__price_field__kind__in": SERVICE_KINDS}),
+        ),
+        "package_price": Min(
+            f"{prefix}packages__season_from",
+            filter=Q(**{f"{prefix}packages__is_hidden": False}),
+        ),
+        "effective_price": Case(
+            When(service_price__isnull=True, then=F("package_price")),
+            When(package_price__isnull=True, then=F("service_price")),
+            When(service_price__lte=F("package_price"), then=F("service_price")),
+            default=F("package_price"),
+            output_field=DecimalField(max_digits=10, decimal_places=2),
+        ),
+    }
 
 
 PAGE_SIZE = 12
@@ -330,10 +352,7 @@ class CategoryCatalogView(ListView):
                 )
             )
             .annotate(
-                service_price=Min(
-                    "prices__amount",
-                    filter=Q(prices__price_field__kind__in=SERVICE_KINDS),
-                ),
+                **price_annotations(),
                 hour_price=Min(
                     "prices__amount",
                     filter=Q(prices__price_field__kind=CategoryPriceField.Kind.HOUR),
@@ -354,7 +373,7 @@ class CategoryCatalogView(ListView):
             return specialists.order_by(F("rating_value").desc(nulls_last=True), "last_name")
 
         mode = form.cleaned_data["price_mode"]
-        price_name = "hour_price" if mode == "hour" else "service_price"
+        price_name = "hour_price" if mode == "hour" else "effective_price"
         price_max = form.cleaned_data["price_max"]
         if price_max is not None:
             specialists = specialists.filter(**{f"{price_name}__lte": price_max})
@@ -476,21 +495,22 @@ class SpecialistDetailView(DetailView):
 
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
-        form = QuestionForm(request.POST)
+        form = QuestionForm(request.POST, user=request.user)
         if form.is_valid():
             data = form.cleaned_data
+            details = [f"Специалист: {self.object}"]
+            if data.get("event_date"):
+                details.append(f"Дата мероприятия: {data['event_date']:%d.%m.%Y}")
+            if data.get("guests"):
+                details.append(f"Количество гостей: {data['guests']}")
             ContactMessage.objects.create(
                 name=data["name"],
                 email=data["email"],
-                text=(
-                    f"Телефон: {data['phone']}\n"
-                    f"Специалист: {self.object}\n\n"
-                    f"{data['text']}"
-                ),
+                text=("\n".join(details) + "\n\n" + data["text"]),
             )
             messages.success(request, "Вопрос отправлен")
         else:
-            messages.error(request, "Проверьте имя, почту, телефон и сообщение")
+            messages.error(request, "Проверьте имя, почту и сообщение")
         return redirect(self.object)
 
     def get_context_data(self, **kwargs):
@@ -580,10 +600,7 @@ class SpecialistDetailView(DetailView):
                 )
             )
             .annotate(
-                service_price=Min(
-                    "prices__amount",
-                    filter=Q(prices__price_field__kind__in=SERVICE_KINDS),
-                ),
+                **price_annotations(),
                 rating_value=Avg(
                     "reviews__rating",
                     filter=Q(reviews__is_hidden=False),
@@ -612,7 +629,7 @@ class SpecialistDetailView(DetailView):
             elif user.role == Account.Role.SPECIALIST:
                 profile = user.specialist_profile
                 initial["name"] = f"{profile.first_name} {profile.last_name}".strip()
-        context["question_form"] = QuestionForm(initial=initial)
+        context["question_form"] = QuestionForm(initial=initial, user=user)
         state, project = _review_access(self.request.user, specialist)
         context["review_state"] = state
         context["review_project"] = project

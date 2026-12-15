@@ -1,11 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Вход — Fiesta{% endblock %}
 
 {% block content %}
   <div class="auth login-page">
     <h1>Вход</h1>
-    <form class="login-form" method="post">
+    <form class="login-form" method="post" data-validate-form="login" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}
         <ul class="errors">
@@ -26,4 +27,8 @@
     <p class="auth-note"><a class="auth-link" href="{% url 'password_reset' %}">Забыли пароль?</a></p>
     <p class="auth-note">У вас еще нет аккаунта? <a class="auth-link" href="{% url 'register' %}">Зарегистрироваться</a></p>
   </div>
+{% endblock %}
+
+{% block extrascripts %}
+  <script src="{% static 'js/auth-validation.js' %}"></script>
 {% endblock %}

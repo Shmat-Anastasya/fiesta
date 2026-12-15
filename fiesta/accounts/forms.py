@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import PasswordResetForm as DjangoPasswordResetForm
 from django.contrib.auth.forms import SetPasswordForm as DjangoSetPasswordForm
@@ -17,6 +19,42 @@ from django.forms import (
 from catalog.models import Category
 
 from .models import Account, SpecialistProfile, UserProfile
+
+NAME_RE = re.compile(r"^[A-Za-zА-Яа-яЁё]+([ \-][A-Za-zА-Яа-яЁё]+)*$")
+LETTER_RE = re.compile(r"[A-Za-zА-Яа-яЁё]")
+DIGIT_RE = re.compile(r"\d")
+
+PHONE_OPERATOR_CODES = ("25", "29", "33", "44", "17")
+
+
+def clean_by_phone(value, required=False):
+    """Маска +375 XX XXX XXXX. Возвращает нормализованный номер.
+    Пустое значение допустимо, только если required=False."""
+    digits = re.sub(r"\D", "", value or "")
+    if digits.startswith("375"):
+        digits = digits[3:]
+    elif digits.startswith("80"):
+        digits = digits[2:]
+    if not digits:
+        if required:
+            raise ValidationError("Укажите номер телефона")
+        return ""
+    if len(digits) != 9:
+        raise ValidationError("Введите номер полностью: +375 XX XXX XXXX")
+    if digits[:2] not in PHONE_OPERATOR_CODES:
+        raise ValidationError("Такого кода оператора не бывает (25, 29, 33, 44, 17)")
+    return f"+375 {digits[:2]} {digits[2:5]} {digits[5:]}"
+
+
+def password_rule_errors(password, email=None):
+    """Общие правила пароля: буквы+цифры, не совпадает с почтой.
+    Длину (8+) проверяет Django MinimumLengthValidator отдельно."""
+    errors = []
+    if not (LETTER_RE.search(password) and DIGIT_RE.search(password)):
+        errors.append("Пароль должен содержать и буквы, и цифры")
+    if email and password.strip().lower() == email.strip().lower():
+        errors.append("Пароль не должен совпадать с почтой")
+    return errors
 
 
 class LoginForm(Form):
@@ -39,7 +77,7 @@ class LoginForm(Form):
         if email and password:
             user = authenticate(self.request, username=email, password=password)
             if user is None:
-                raise ValidationError("Неверная почта или пароль")
+                self.add_error("password", "Неверная почта или пароль")
             self.user = user
         return cleaned
 
@@ -58,10 +96,18 @@ class StyledSetPasswordForm(DjangoSetPasswordForm):
         super().__init__(user, *args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs["class"] = "input"
+            field.help_text = ""
         self.fields["new_password1"].label = "Введите пароль"
         self.fields["new_password1"].widget.attrs["placeholder"] = "Введите пароль"
         self.fields["new_password2"].label = "Подтвердите пароль"
         self.fields["new_password2"].widget.attrs["placeholder"] = "Подтвердите пароль"
+
+    def clean_new_password1(self):
+        password = self.cleaned_data["new_password1"]
+        errors = password_rule_errors(password, self.user.email)
+        if errors:
+            raise ValidationError(errors)
+        return password
 
 
 class CustomerRegistrationForm(Form):
@@ -79,6 +125,12 @@ class CustomerRegistrationForm(Form):
         self.fields["password1"].widget.attrs["placeholder"] = "Введите пароль"
         self.fields["password2"].widget.attrs["placeholder"] = "Подтвердите пароль"
 
+    def clean_first_name(self):
+        name = self.cleaned_data["first_name"].strip()
+        if not (2 <= len(name) <= 50) or not NAME_RE.match(name):
+            raise ValidationError("Только буквы, дефис и пробел (2–50 символов)")
+        return name
+
     def clean_email(self):
         email = Account.objects.normalize_email(self.cleaned_data["email"])
         if Account.objects.filter(email__iexact=email).exists():
@@ -87,7 +139,16 @@ class CustomerRegistrationForm(Form):
 
     def clean_password1(self):
         password = self.cleaned_data["password1"]
-        validate_password(password)
+        errors = []
+        try:
+            validate_password(password)
+        except ValidationError as exc:
+            errors.extend(exc.messages)
+        errors.extend(
+            password_rule_errors(password, self.cleaned_data.get("email"))
+        )
+        if errors:
+            raise ValidationError(list(dict.fromkeys(errors)))
         return password
 
     def clean(self):
@@ -163,6 +224,14 @@ class ProfileForm(ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["email"].initial = self.instance.account.email
         self.fields["phone"].label = "Номер телефона"
+        self.fields["phone"].widget.attrs.update(
+            {
+                "data-phone-mask": "1",
+                "inputmode": "tel",
+                "autocomplete": "tel",
+                "placeholder": "+375 44 741 0212",
+            }
+        )
         for field in self.fields.values():
             field.widget.attrs["class"] = "input"
         self.fields["birth_date"].widget = DateInput(
@@ -185,6 +254,9 @@ class ProfileForm(ModelForm):
         if taken.exists():
             raise ValidationError("Такая почта уже зарегистрирована")
         return email
+
+    def clean_phone(self):
+        return clean_by_phone(self.cleaned_data.get("phone"))
 
     def save(self, commit=True):
         profile = super().save(commit=commit)

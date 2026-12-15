@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.forms import (
     CharField,
     ChoiceField,
@@ -6,6 +7,7 @@ from django.forms import (
     DecimalField,
     EmailField,
     Form,
+    IntegerField,
     Textarea,
     ModelChoiceField,
     ModelForm,
@@ -102,15 +104,32 @@ class PortfolioForm(Form):
 
 class QuestionForm(Form):
     name = CharField(label="Имя", max_length=100)
-    email = EmailField(label="Электронная почта")
-    phone = CharField(label="Телефон", max_length=30)
+    email = EmailField(label="Электронная почта", required=False)
+    event_date = DateField(label="Дата мероприятия", required=False)
+    guests = IntegerField(
+        label="Количество гостей", required=False, min_value=1, max_value=10000
+    )
     text = CharField(label="Сообщение", widget=Textarea(attrs={"rows": 4}))
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.user = user
         self.fields["name"].widget.attrs["placeholder"] = "Введите имя"
         self.fields["email"].widget.attrs["placeholder"] = "Электронная почта"
-        self.fields["phone"].widget.attrs["placeholder"] = "Введите телефон"
-        self.fields["text"].widget.attrs["placeholder"] = "Ваше сообщение"
+        self.fields["guests"].widget.attrs["placeholder"] = "Количество гостей"
+        self.fields["text"].widget.attrs["placeholder"] = "Введите сообщение"
+        self.fields["event_date"].widget = DateInput(
+            format="%Y-%m-%d",
+            attrs={"type": "date", "aria-label": "Дата мероприятия"},
+        )
+        self.fields["event_date"].input_formats = ["%Y-%m-%d"]
         for field in self.fields.values():
             field.widget.attrs["class"] = "input"
+
+    def clean_email(self):
+        email = self.cleaned_data.get("email", "")
+        if self.user is not None and self.user.is_authenticated:
+            return self.user.email
+        if not email:
+            raise ValidationError("Укажите почту, чтобы специалист мог ответить")
+        return email

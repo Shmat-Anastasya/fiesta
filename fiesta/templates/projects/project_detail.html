@@ -3,6 +3,7 @@
 {% block title %}{{ project.title }} — Fiesta{% endblock %}
 
 {% block content %}
+  <p class="crumbs"><a href="{% url 'home' %}">Главная</a> &gt; <a href="{% url 'cabinet' %}">Личный кабинет</a> &gt; <a href="{% url 'projects' %}">Проекты</a> &gt; {{ project.title }}</p>
   <div class="cabinet">
   {% include "cabinet_nav.html" %}
   <div class="cabinet-body">
@@ -10,33 +11,36 @@
   <p>{{ project.event_type }}. {{ project.event_date }}. {{ project.get_status_display }}.</p>
   <p>{{ project.description }}</p>
   <h2>Команда</h2>
-  {% for member in team %}
-    <article class="card">
-      <p>{{ member.role_title }}: <a href="{{ member.specialist.get_absolute_url }}">{{ member.specialist.first_name }} {{ member.specialist.last_name }}</a></p>
-      {% if project.status == "in_progress" %}
-        <form method="post">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="remove">
-          <button type="submit" name="candidate" value="{{ member.pk }}">Убрать</button>
-        </form>
-      {% elif member.specialist.pk not in reviewed %}
-        <form class="stack" method="post" data-async="review">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="review">
-          <input type="hidden" name="specialist" value="{{ member.specialist.pk }}">
-          {% for field in review_form %}
-            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
-          {% endfor %}
-          <button type="submit">Оставить отзыв</button>
-        </form>
-      {% else %}
-        <p class="hint">Отзыв оставлен.</p>
-      {% endif %}
-    </article>
-  {% empty %}
-    <p>Специалисты ещё не выбраны. Откройте каталог и выберите человека на роль.</p>
-  {% endfor %}
+  <div class="favorite-grid team-grid">
+    {% for member in team %}
+      <div class="team-item">
+        <p class="team-role">{{ member.role_title }}</p>
+        {% include "catalog/_person_card.html" with specialist=member.specialist %}
+        {% if project.status == "in_progress" %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove">
+            <button class="bk-btn bk-btn--outline" type="submit" name="candidate" value="{{ member.pk }}">Убрать из команды</button>
+          </form>
+        {% elif member.specialist.pk not in reviewed %}
+          <form class="stack team-review" method="post" data-async="review">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="review">
+            <input type="hidden" name="specialist" value="{{ member.specialist.pk }}">
+            {% for field in review_form %}
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endfor %}
+            <button type="submit">Оставить отзыв</button>
+          </form>
+        {% else %}
+          <p class="hint team-done">Отзыв оставлен.</p>
+        {% endif %}
+      </div>
+    {% empty %}
+      <p>Специалисты ещё не выбраны. Откройте каталог и выберите человека на роль.</p>
+    {% endfor %}
+  </div>
   {% if project.status == "in_progress" %}
     <form method="post">
       {% csrf_token %}

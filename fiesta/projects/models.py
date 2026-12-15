@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -374,3 +376,14 @@ class Booking(models.Model):
 
     def __str__(self):
         return f"{self.customer} — {self.specialist} ({self.date})"
+
+    @property
+    def is_done(self):
+        """Принятая бронь, дата которой уже прошла."""
+        return self.status == self.Status.ACCEPTED and self.date < date.today()
+
+    @property
+    def display_status(self):
+        if self.is_done:
+            return "Выполнена"
+        return self.get_status_display()

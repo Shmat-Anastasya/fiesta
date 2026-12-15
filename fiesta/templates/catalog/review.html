@@ -3,6 +3,10 @@
 
 {% block title %}{{ review.author.first_name }} — {{ specialist.first_name }} {{ specialist.last_name }} — Fiesta{% endblock %}
 
+{% block extrahead %}
+  <link rel="stylesheet" href="{% static 'vendor/glightbox/glightbox.min.css' %}">
+{% endblock %}
+
 {% block content %}
   <p class="crumbs specialist-crumbs">
     <a href="{% url 'home' %}">Главная</a> &gt;
@@ -31,10 +35,20 @@
     {% if review.photos.all %}
       <div class="review-gallery">
         {% for photo in review.photos.all %}
-          <img src="{{ photo.image.url }}" alt="">
+          <a class="glightbox" href="{{ photo.image.url }}" data-gallery="review-{{ review.pk }}">
+            <img src="{{ photo.image.url }}" alt="">
+          </a>
         {% endfor %}
       </div>
     {% endif %}
     <a class="login-pill review-back" href="{{ specialist.get_absolute_url }}#reviews">Вернуться к отзывам</a>
   </div>
+{% endblock %}
+
+{% block extrascripts %}
+  <script src="{% static 'vendor/glightbox/glightbox.min.js' %}"></script>
+  <script src="{% static 'js/gallery-thumbs.js' %}"></script>
+  <script>
+    initGallery(".glightbox");
+  </script>
 {% endblock %}

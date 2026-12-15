@@ -1,51 +1,85 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Брони — Fiesta{% endblock %}
 
 {% block content %}
+  <p class="crumbs"><a href="{% url 'home' %}">Главная</a> &gt; <a href="{% url 'cabinet' %}">Личный кабинет</a> &gt; Брони</p>
   <div class="cabinet">
   {% include "cabinet_nav.html" %}
   <div class="cabinet-body">
   <h1>Брони</h1>
-  <div class="cards">
+  <div class="booking-cards">
     {% for item in items %}
-      <article class="card">
-        {% if incoming %}
-          <h2>{{ item.customer.first_name }} {{ item.customer.last_name }}</h2>
-          <p>{{ item.date }}. {{ item.service.title }}.
-            {% if item.project %}Проект: {{ item.project.title }}.{% else %}Просто бронь.{% endif %}
-          </p>
-        {% else %}
-          <h2><a href="{{ item.specialist.get_absolute_url }}">{{ item.specialist.first_name }} {{ item.specialist.last_name }}</a></h2>
-          <p>{{ item.specialist.category }}. {{ item.date }}. {{ item.service.title }}.
-            {% if item.project %}Проект: <a href="{% url 'project_detail' item.project.pk %}">{{ item.project.title }}</a>.{% else %}Просто бронь.{% endif %}
-          </p>
-        {% endif %}
-        {% if item.message %}
-          <p class="booking-message">«{{ item.message }}»</p>
-        {% endif %}
-        <p>
-          <span class="booking-status is-{{ item.status }}">{{ item.get_status_display }}</span>
-        </p>
-        {% if item.status == "pending" %}
-          <form class="booking-card-actions" method="post">
-            {% csrf_token %}
-            <input type="hidden" name="booking" value="{{ item.pk }}">
-            {% if incoming %}
-              <button type="submit" name="action" value="accept">Принять</button>
-              <button type="submit" name="action" value="decline">Отклонить</button>
+      <div class="bk-item">
+        <article class="bk-card">
+          {% if incoming %}
+            {% if item.customer.photo %}
+              <img class="bk-photo" src="{{ item.customer.photo.url }}" alt="">
             {% else %}
-              <button type="submit" name="action" value="cancel">Отменить</button>
+              <div class="bk-photo bk-photo--empty">{{ item.customer.first_name|first }}</div>
             {% endif %}
-          </form>
+            <div class="bk-head">
+              <h2>{{ item.customer.last_name }} {{ item.customer.first_name }}</h2>
+              <p>Заказчик</p>
+            </div>
+          {% else %}
+            {% if item.specialist.main_photo_list %}
+              <img class="bk-photo" src="{{ item.specialist.main_photo_list.0.image.url }}" alt="">
+            {% else %}
+              <div class="bk-photo bk-photo--empty">{{ item.specialist.first_name|first }}</div>
+            {% endif %}
+            <div class="bk-head">
+              <h2><a href="{{ item.specialist.get_absolute_url }}">{{ item.specialist.last_name }} {{ item.specialist.first_name }}</a></h2>
+              <p>{{ item.specialist.category }}</p>
+            </div>
+          {% endif %}
+          <dl class="bk-rows">
+            <div class="bk-row"><dt>Дата:</dt><dd>{{ item.date|date:"d.m.Y" }}</dd></div>
+            {% if item.service.hours %}
+              <div class="bk-row"><dt>Длительность:</dt><dd>{{ item.service.hours }} ч</dd></div>
+            {% endif %}
+            <div class="bk-row"><dt>Услуга:</dt><dd>{{ item.service.title }}</dd></div>
+            {% if item.project %}
+              <div class="bk-row"><dt>Мероприятие:</dt><dd>{{ item.project.event_type }}</dd></div>
+            {% else %}
+              <div class="bk-row"><dt>Мероприятие:</dt><dd>просто бронь</dd></div>
+            {% endif %}
+            <div class="bk-row"><dt>Стоимость:</dt><dd>{{ item.service.season_from|floatformat:"0" }} BYN</dd></div>
+          </dl>
+          <span class="bk-status {% if item.is_done %}is-done{% else %}is-{{ item.status }}{% endif %}">{{ item.display_status }}</span>
+        </article>
+        {% if item.status == "pending" %}
+          <div class="bk-actions">
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="booking" value="{{ item.pk }}">
+              {% if incoming %}
+                <button class="bk-btn bk-btn--solid" type="submit" name="action" value="accept">Принять бронь</button>
+                <button class="bk-btn bk-btn--outline" type="submit" name="action" value="decline">Отклонить</button>
+              {% else %}
+                <button class="bk-btn bk-btn--outline" type="submit" name="action" value="cancel">Отменить бронь</button>
+              {% endif %}
+            </form>
+          </div>
+        {% elif item.status == "accepted" %}
+          {% if not incoming and not item.is_done %}
+            <div class="bk-actions">
+              <a class="bk-btn bk-btn--solid" href="{{ item.specialist.get_absolute_url }}">Открыть чат</a>
+            </div>
+          {% endif %}
         {% endif %}
-      </article>
+      </div>
     {% empty %}
-      {% if incoming %}
-        <p>Входящих броней нет.</p>
-      {% else %}
-        <p>У вас пока нет броней. Откройте страницу специалиста и нажмите «Проверить занятость».</p>
-      {% endif %}
+      <div class="projects-empty">
+        {% if incoming %}
+          <h2>Входящих броней нет</h2>
+          <p>Когда пользователь забронирует вас, заявка появится здесь.</p>
+        {% else %}
+          <h2>У вас пока нет броней</h2>
+          <p>Откройте страницу специалиста и нажмите «Проверить занятость».</p>
+        {% endif %}
+      </div>
     {% endfor %}
   </div>
   </div>

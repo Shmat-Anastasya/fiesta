@@ -1,39 +1,77 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Проекты — Fiesta{% endblock %}
 
 {% block content %}
+  <p class="crumbs"><a href="{% url 'home' %}">Главная</a> &gt; <a href="{% url 'cabinet' %}">Личный кабинет</a> &gt; Проекты</p>
   <div class="cabinet">
   {% include "cabinet_nav.html" %}
   <div class="cabinet-body">
-  <h1>Проекты</h1>
+  <div class="projects-head">
+    <h1>Проекты</h1>
+    <button class="button project-create" type="button" onclick="document.getElementById('new-project-dialog').showModal()">Создать проект</button>
+  </div>
   <nav class="tabs">
     <a href="{% url 'projects' %}?tab=all" {% if tab == "all" %}class="active"{% endif %}>Все</a>
     <a href="{% url 'projects' %}?tab=in_progress" {% if tab == "in_progress" %}class="active"{% endif %}>В процессе</a>
     <a href="{% url 'projects' %}?tab=completed" {% if tab == "completed" %}class="active"{% endif %}>Завершённые</a>
   </nav>
-  <div class="cards">
+  <div class="project-cards">
     {% for project in projects %}
-      <article class="card">
-        <h2><a href="{% url 'project_detail' project.pk %}">{{ project.title }}</a></h2>
-        <p>{{ project.event_type }}. {{ project.event_date }}. {{ project.get_status_display }}.</p>
+      <article class="project-card">
+        <div class="project-card-top">
+          <span class="project-pill">{{ project.event_type }}</span>
+          <span class="project-status project-status--{{ project.status }}">{{ project.get_status_display }}</span>
+        </div>
+        <h2 class="project-title">
+          <a href="{% url 'project_detail' project.pk %}">{{ project.title }}</a>
+        </h2>
+        <p class="project-date">{{ project.date_label }}</p>
+        <p class="project-team">
+          {% if project.team_count %}
+            Специалистов в команде — {{ project.team_count }}
+          {% else %}
+            Пока без специалистов
+          {% endif %}
+        </p>
+        <a class="project-open" href="{% url 'project_detail' project.pk %}">Открыть проект</a>
       </article>
     {% empty %}
-      <p>Проектов нет.</p>
+      <div class="projects-empty">
+        <h2>Проектов пока нет</h2>
+        <p>Нажмите «Создать проект», чтобы добавить первое мероприятие, — потом соберёте в него команду специалистов.</p>
+      </div>
     {% endfor %}
   </div>
-  <h2>Новый проект</h2>
-  <form class="stack" method="post">
-    {% csrf_token %}
-    {% for field in form %}
-      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-      {{ field }}
-      {% for error in field.errors %}
-        <p class="errors">{{ error }}</p>
+  <dialog class="popup" id="new-project-dialog"{% if form.errors %} open{% endif %}>
+    <form method="post">
+      {% csrf_token %}
+      <button class="popup-close" type="button" onclick="this.closest('dialog').close()" aria-label="Закрыть">
+        <img src="{% static 'img/icons/close.svg' %}" alt="" width="22" height="22">
+      </button>
+      <h2>Новый проект</h2>
+      <p class="hint">Заполните данные мероприятия — потом соберёте в него команду специалистов.</p>
+      {% for field in form %}
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}
+          <p class="errors">{{ error }}</p>
+        {% endfor %}
       {% endfor %}
-    {% endfor %}
-    <button type="submit">Создать</button>
-  </form>
+      <button type="submit">Создать</button>
+    </form>
+  </dialog>
   </div>
   </div>
+{% endblock %}
+
+{% block extrascripts %}
+  <script>
+    document.querySelectorAll("dialog.popup").forEach((dialog) => {
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    });
+  </script>
 {% endblock %}
